@@ -1,1 +1,0 @@
-Ultra-lightweight privacy browser that wipes everything on exit

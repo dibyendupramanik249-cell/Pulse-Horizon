@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pulse Horizon: solid backdrop matching the artwork's star-field edge. -->
-<color xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#432D7F" />
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#0A152B" />
+</shape>

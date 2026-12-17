@@ -1,0 +1,6 @@
+{
+  "name": "PulseBeam",
+  "description": "Fast, SHA-256 verified peer-to-peer file transfer between Android and Windows over a local-only hotspot with zero external servers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

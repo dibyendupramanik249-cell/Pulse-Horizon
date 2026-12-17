@@ -1,3 +1,8 @@
 <resources>
-    <string name="app_name">Pulse Horizon</string>
+    <string name="app_name">PulseBeam</string>
+    <string name="notification_channel_name">Active Transfer Session</string>
+    <string name="notification_channel_desc">Keeps your local-only hotspot transfer running smoothly while sending or receiving files.</string>
+    <string name="notification_title">PulseBeam Hotspot Active</string>
+    <string name="notification_body">Local-only link ready • Tap to return to session</string>
+    <string name="stop_session">Stop</string>
 </resources>
