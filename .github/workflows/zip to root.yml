@@ -1,0 +1,70 @@
+name: Apply Uploaded Zip to Repo Root
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - '*.zip'
+  workflow_dispatch:
+    inputs:
+      zip_path:
+        description: "Zip filename in repo root"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  apply-zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find, extract, and sync zip to repo root
+        shell: bash
+        env:
+          INPUT_ZIP: ${{ github.event.inputs.zip_path }}
+        run: |
+          set -euo pipefail
+          ZIP_PATH="$INPUT_ZIP"
+          if [ -z "$ZIP_PATH" ]; then
+            ZIP_PATH=$(find . -maxdepth 1 -name '*.zip' -printf '%f\n' | head -n 1)
+          fi
+          if [ -z "$ZIP_PATH" ] || [ ! -f "$ZIP_PATH" ]; then
+            echo "No .zip file found in repo root."
+            exit 1
+          fi
+
+          rm -rf /tmp/zip_extract
+          mkdir -p /tmp/zip_extract
+          unzip -q "$ZIP_PATH" -d /tmp/zip_extract
+
+          TOP_ENTRIES=$(find /tmp/zip_extract -mindepth 1 -maxdepth 1)
+          COUNT=$(echo "$TOP_ENTRIES" | wc -l)
+          if [ "$COUNT" -eq 1 ] && [ -d "$TOP_ENTRIES" ]; then
+            SRC_DIR="$TOP_ENTRIES"
+          else
+            SRC_DIR="/tmp/zip_extract"
+          fi
+
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude="$ZIP_PATH" \
+            "$SRC_DIR"/ ./
+
+          rm -f "$ZIP_PATH"
+
+      - name: Commit and push updated code
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "Apply code update from zip"
+          git push
