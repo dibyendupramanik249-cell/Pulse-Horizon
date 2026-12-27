@@ -82,6 +82,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -417,85 +418,15 @@ fun RemoteScreen(
                             .height(250.dp)
                             .clip(RoundedCornerShape(18.dp))
                             .testTag("remote_trackpad_surface")
-                            .pointerInput(remoteState.status, selectTextMode) {
-                                var lastTapUpMs = 0L
-                                awaitEachGesture {
-                                    val firstDown = awaitFirstDown(requireUnconsumed = false)
-                                    firstDown.consume()
-                                    onResetPointer()
-                                    val downTime = System.currentTimeMillis()
-                                    var prevTime = downTime
-                                    var totalMove = 0f
-                                    var maxPointers = 1
-                                    var twoFingerScrollAccumY = 0f
-                                    var twoFingerScrollAccumX = 0f
-                                    var selectionDragging = false
-
-                                    while (true) {
-                                        val event = awaitPointerEvent(PointerEventPass.Main)
-                                        val pressed = event.changes.filter { it.pressed }
-                                        if (pressed.isEmpty()) break
-                                        maxPointers = maxOf(maxPointers, pressed.size)
-
-                                        val now = System.currentTimeMillis()
-                                        val dt = (now - prevTime).coerceAtLeast(1L)
-                                        prevTime = now
-
-                                        if (pressed.size == 1 && maxPointers == 1) {
-                                            val change = pressed.first()
-                                            val delta = change.positionChange()
-                                            val dist = hypot(delta.x, delta.y)
-                                            totalMove += dist
-                                            if (selectTextMode && !selectionDragging && totalMove > 6f) {
-                                                selectionDragging = true
-                                                onClick("left", "down")
-                                            }
-                                            if (dist > 0.25f) {
-                                                onMouseDelta(delta.x, delta.y, dt)
-                                            }
-                                            change.consume()
-                                        } else if (pressed.size >= 2) {
-                                            val avgDy = pressed.map { it.positionChange().y }.average().toFloat()
-                                            val avgDx = pressed.map { it.positionChange().x }.average().toFloat()
-                                            totalMove += hypot(avgDx, avgDy)
-                                            twoFingerScrollAccumY += avgDy
-                                            twoFingerScrollAccumX += avgDx
-
-                                            if (abs(twoFingerScrollAccumY) >= 14f) {
-                                                val wheel = (-twoFingerScrollAccumY * 4.5f).roundToInt()
-                                                onScroll(wheel, false)
-                                                twoFingerScrollAccumY = 0f
-                                            }
-                                            if (abs(twoFingerScrollAccumX) >= 18f) {
-                                                val hWheel = (twoFingerScrollAccumX * 4.5f).roundToInt()
-                                                onScroll(hWheel, true)
-                                                twoFingerScrollAccumX = 0f
-                                            }
-                                            pressed.forEach { it.consume() }
-                                        }
-                                    }
-
-                                    if (selectionDragging) {
-                                        onClick("left", "up")
-                                    } else {
-                                        val elapsed = System.currentTimeMillis() - downTime
-                                        if (totalMove < 14f && elapsed < 260L) {
-                                            if (maxPointers >= 2) {
-                                                onClick("right", "click")
-                                            } else {
-                                                val now = System.currentTimeMillis()
-                                                if (now - lastTapUpMs < 260L) {
-                                                    onClick("left", "dbl")
-                                                    lastTapUpMs = 0L
-                                                } else {
-                                                    onClick("left", "click")
-                                                    lastTapUpMs = now
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            .remotePointerSurface(
+                                enabled = remoteState.status == RemoteClientStatus.CONNECTED,
+                                selectTextMode = selectTextMode,
+                                dragLockActive = dragLockActive,
+                                onResetPointer = onResetPointer,
+                                onMouseDelta = onMouseDelta,
+                                onScroll = onScroll,
+                                onClick = onClick
+                            )
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -898,6 +829,17 @@ fun RemoteScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(200.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .testTag("dynamic_pc_live_view")
+                                .remotePointerSurface(
+                                    enabled = remoteState.status == RemoteClientStatus.CONNECTED,
+                                    selectTextMode = selectTextMode,
+                                    dragLockActive = dragLockActive,
+                                    onResetPointer = onResetPointer,
+                                    onMouseDelta = onMouseDelta,
+                                    onScroll = onScroll,
+                                    onClick = onClick
+                                )
                         ) {
                             Image(
                                 bitmap = pcBitmap,
@@ -1214,6 +1156,107 @@ private fun QuickKeyChip(
             )
         }
     )
+}
+
+@Composable
+private fun Modifier.remotePointerSurface(
+    enabled: Boolean,
+    selectTextMode: Boolean,
+    dragLockActive: Boolean,
+    onResetPointer: () -> Unit,
+    onMouseDelta: (dxPx: Float, dyPx: Float, dtMs: Long) -> Unit,
+    onScroll: (wheelDelta: Int, horizontal: Boolean) -> Unit,
+    onClick: (button: String, action: String) -> Unit
+): Modifier {
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentSelectText by rememberUpdatedState(selectTextMode)
+    val currentDragLock by rememberUpdatedState(dragLockActive)
+    val currentReset by rememberUpdatedState(onResetPointer)
+    val currentDelta by rememberUpdatedState(onMouseDelta)
+    val currentScroll by rememberUpdatedState(onScroll)
+    val currentClick by rememberUpdatedState(onClick)
+
+    return this.pointerInput(Unit) {
+        var lastTapUpMs = 0L
+        awaitEachGesture {
+            val firstDown = awaitFirstDown(requireUnconsumed = false)
+            if (!currentEnabled) return@awaitEachGesture
+            firstDown.consume()
+            currentReset()
+
+            val downTime = System.currentTimeMillis()
+            var prevTime = downTime
+            var totalMove = 0f
+            var maxPointers = 1
+            var twoFingerScrollAccumY = 0f
+            var twoFingerScrollAccumX = 0f
+            var selectionDragging = false
+
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                val pressed = event.changes.filter { it.pressed }
+                if (pressed.isEmpty()) break
+                maxPointers = maxOf(maxPointers, pressed.size)
+
+                val now = System.currentTimeMillis()
+                val dt = (now - prevTime).coerceAtLeast(1L)
+                prevTime = now
+
+                if (pressed.size == 1 && maxPointers == 1) {
+                    val change = pressed.first()
+                    val delta = change.positionChange()
+                    val dist = hypot(delta.x, delta.y)
+                    totalMove += dist
+                    if (currentSelectText && !currentDragLock && !selectionDragging && totalMove > 6f) {
+                        selectionDragging = true
+                        currentClick("left", "down")
+                    }
+                    if (dist > 0.25f) {
+                        currentDelta(delta.x, delta.y, dt)
+                    }
+                    change.consume()
+                } else if (pressed.size >= 2) {
+                    val avgDy = pressed.map { it.positionChange().y }.average().toFloat()
+                    val avgDx = pressed.map { it.positionChange().x }.average().toFloat()
+                    totalMove += hypot(avgDx, avgDy)
+                    twoFingerScrollAccumY += avgDy
+                    twoFingerScrollAccumX += avgDx
+
+                    if (abs(twoFingerScrollAccumY) >= 14f) {
+                        val wheel = (-twoFingerScrollAccumY * 4.5f).roundToInt()
+                        currentScroll(wheel, false)
+                        twoFingerScrollAccumY = 0f
+                    }
+                    if (abs(twoFingerScrollAccumX) >= 18f) {
+                        val hWheel = (twoFingerScrollAccumX * 4.5f).roundToInt()
+                        currentScroll(hWheel, true)
+                        twoFingerScrollAccumX = 0f
+                    }
+                    pressed.forEach { it.consume() }
+                }
+            }
+
+            if (selectionDragging) {
+                currentClick("left", "up")
+            } else {
+                val elapsed = System.currentTimeMillis() - downTime
+                if (totalMove < 14f && elapsed < 260L) {
+                    if (maxPointers >= 2) {
+                        currentClick("right", "click")
+                    } else {
+                        val now = System.currentTimeMillis()
+                        if (now - lastTapUpMs < 260L) {
+                            currentClick("left", "dbl")
+                            lastTapUpMs = 0L
+                        } else {
+                            currentClick("left", "click")
+                            lastTapUpMs = now
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun iconForRemoteApp(command: String): ImageVector {
