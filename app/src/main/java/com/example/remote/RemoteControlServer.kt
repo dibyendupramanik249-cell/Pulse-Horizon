@@ -46,6 +46,7 @@ class RemoteControlServer(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = AtomicBoolean(false)
     private val udpConfirmed = AtomicBoolean(false)
+    private val leftButtonHeld = AtomicBoolean(false)
     private val udpSeq = AtomicInteger(0)
 
     private var tcpServerSocket: ServerSocket? = null
@@ -167,6 +168,7 @@ class RemoteControlServer(
     fun stop() {
         running.set(false)
         udpConfirmed.set(false)
+        leftButtonHeld.set(false)
         pingJob?.cancel()
         pingJob = null
         runCatching { activeClientSocket?.close() }
@@ -384,7 +386,9 @@ class RemoteControlServer(
     fun sendMouseMove(dx: Int, dy: Int) {
         if (dx == 0 && dy == 0) return
         onClientActivity()
-        if (udpConfirmed.get()) {
+        // While left button is held (text selection or drag & move), send moves over TCP
+        // so Windows always processes them strictly between left_down and left_up.
+        if (udpConfirmed.get() && !leftButtonHeld.get()) {
             val seq = udpSeq.incrementAndGet()
             sendUdpPacket("M $seq $dx $dy\n")
         } else {
@@ -404,6 +408,12 @@ class RemoteControlServer(
     }
 
     fun sendClick(button: String = "left", action: String = "click") {
+        if (button == "left") {
+            when (action) {
+                "down" -> leftButtonHeld.set(true)
+                "up", "click", "dbl" -> leftButtonHeld.set(false)
+            }
+        }
         onClientActivity()
         sendTcpJson(
             JSONObject()
