@@ -9,6 +9,7 @@ import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.DisplayMetrics
@@ -39,16 +40,28 @@ class ScreenShareStreamer(
         val proj = runCatching { mgr.getMediaProjection(resultCode, data) }.getOrNull() ?: return false
 
         val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        wm.defaultDisplay.getRealMetrics(metrics)
+        val rawWidth: Int
+        val rawHeight: Int
+        val density: Int
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = wm.maximumWindowMetrics.bounds
+            rawWidth = bounds.width()
+            rawHeight = bounds.height()
+            density = context.resources.displayMetrics.densityDpi.coerceAtLeast(120)
+        } else {
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.getRealMetrics(metrics)
+            rawWidth = metrics.widthPixels
+            rawHeight = metrics.heightPixels
+            density = metrics.densityDpi.coerceAtLeast(120)
+        }
 
-        val srcW = metrics.widthPixels.coerceAtLeast(360)
-        val srcH = metrics.heightPixels.coerceAtLeast(640)
+        val srcW = rawWidth.coerceAtLeast(360)
+        val srcH = rawHeight.coerceAtLeast(640)
         val scale = if (srcW > 540) 540f / srcW.toFloat() else 1f
         val capW = (srcW * scale).toInt().coerceAtLeast(240) and 0xFFFE
         val capH = (srcH * scale).toInt().coerceAtLeast(320) and 0xFFFE
-        val density = metrics.densityDpi.coerceAtLeast(120)
 
         val thread = HandlerThread("PulseBeam-ScreenCap").apply { start() }
         val handler = Handler(thread.looper)

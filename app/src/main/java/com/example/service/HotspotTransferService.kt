@@ -10,7 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import com.example.MainActivity
+import com.example.PulseBeamActivity
 import com.example.R
 
 class HotspotTransferService : Service() {
@@ -76,6 +76,12 @@ class HotspotTransferService : Service() {
         }
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        TransferSessionManager.getInstance(applicationContext).stopSession()
+        stopForegroundCompat()
+        stopSelf(startId)
+    }
+
     override fun onDestroy() {
         stopForegroundCompat()
         super.onDestroy()
@@ -106,7 +112,7 @@ class HotspotTransferService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val openIntent = Intent(this, MainActivity::class.java).apply {
+        val openIntent = Intent(this, PulseBeamActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val openPending = PendingIntent.getActivity(

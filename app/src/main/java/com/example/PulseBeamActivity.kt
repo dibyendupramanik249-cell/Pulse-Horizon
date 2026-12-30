@@ -9,7 +9,7 @@ import com.example.ui.MainViewModel
 import com.example.ui.PulseBeamApp
 import com.example.ui.theme.PulseBeamTheme
 
-class MainActivity : ComponentActivity() {
+class PulseBeamActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

@@ -101,9 +101,15 @@ class TransferSessionManager private constructor(private val appContext: Context
 
     fun hasHotspotPermission(): Boolean = hotspotController.hasRequiredPermission()
 
+    fun hasLocalNetworkPermission(): Boolean = hotspotController.hasLocalNetworkPermission()
+
+    fun requiredHotspotPermissions(): Array<String> = hotspotController.requiredHotspotPermissions()
+
     fun refreshDiagnostics() {
         _diagnostics.value = ConnectionDiagnostics(
-            hasWifiPermission = hotspotController.hasRequiredPermission(),
+            hasWifiPermission = hotspotController.hasWifiPermission(),
+            hasLocalNetworkPermission = hotspotController.hasLocalNetworkPermission(),
+            requiresLocalNetworkPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN,
             isLocationServiceReady = hotspotController.isLocationEnabledIfRequired(),
             requiresLocationForHotspot = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU,
             detectedHotspotIpv4 = LocalHotspotController.findHotspotIpv4Address()
@@ -574,10 +580,12 @@ class TransferSessionManager private constructor(private val appContext: Context
         val intent = Intent(appContext, HotspotTransferService::class.java).apply {
             action = HotspotTransferService.ACTION_START
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            appContext.startForegroundService(intent)
-        } else {
-            appContext.startService(intent)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                appContext.startForegroundService(intent)
+            } else {
+                appContext.startService(intent)
+            }
         }
     }
 

@@ -11,6 +11,9 @@
         android:name="android.permission.NEARBY_WIFI_DEVICES"
         android:usesPermissionFlags="neverForLocation" />
 
+    <!-- Local network LAN socket access permission required when targeting Android 17+ (API 37+) -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <!-- Required only on Android 12L and below (API <= 32) for startLocalOnlyHotspot -->
     <uses-permission
         android:name="android.permission.ACCESS_FINE_LOCATION"
@@ -36,7 +39,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.PulseBeam">
         <activity
-            android:name=".MainActivity"
+            android:name=".PulseBeamActivity"
             android:exported="true"
             android:theme="@style/Theme.PulseBeam">
             <intent-filter>

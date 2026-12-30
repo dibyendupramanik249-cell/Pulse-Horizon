@@ -77,6 +77,7 @@ fun ConnectScreen(
     settings: SessionSettings,
     onRefreshDiagnostics: () -> Unit,
     onRequestHotspotPermission: () -> Unit,
+    onRequestLocalNetworkPermission: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onOpenSystemHotspotSettings: () -> Unit,
     onStartHotspot: () -> Unit,
@@ -178,6 +179,21 @@ fun ConnectScreen(
                         actionTestTag = "grant_wifi_permission_button",
                         onAction = onRequestHotspotPermission
                     )
+
+                    if (diagnostics.requiresLocalNetworkPermission) {
+                        ReadinessRow(
+                            title = "Local Network Access (Android 17+)",
+                            subtitle = if (diagnostics.hasLocalNetworkPermission) {
+                                "Granted for local Wi-Fi portal & remote control"
+                            } else {
+                                "Required on Android 17+ to accept Windows LAN connections"
+                            },
+                            isReady = diagnostics.hasLocalNetworkPermission,
+                            actionLabel = if (!diagnostics.hasLocalNetworkPermission) "Grant" else null,
+                            actionTestTag = "grant_local_network_permission_button",
+                            onAction = onRequestLocalNetworkPermission
+                        )
+                    }
 
                     if (diagnostics.requiresLocationForHotspot) {
                         ReadinessRow(

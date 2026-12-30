@@ -85,6 +85,8 @@ data class SessionSettings(
 
 data class ConnectionDiagnostics(
     val hasWifiPermission: Boolean = false,
+    val hasLocalNetworkPermission: Boolean = true,
+    val requiresLocalNetworkPermission: Boolean = false,
     val isLocationServiceReady: Boolean = true,
     val requiresLocationForHotspot: Boolean = false,
     val detectedHotspotIpv4: String? = null

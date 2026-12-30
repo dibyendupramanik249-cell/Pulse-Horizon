@@ -30,6 +30,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun hasHotspotPermission(): Boolean = manager.hasHotspotPermission()
 
+    fun hasLocalNetworkPermission(): Boolean = manager.hasLocalNetworkPermission()
+
+    fun requiredHotspotPermissions(): Array<String> = manager.requiredHotspotPermissions()
+
     fun refreshDiagnostics() = manager.refreshDiagnostics()
 
     fun startSession() = manager.startSession()

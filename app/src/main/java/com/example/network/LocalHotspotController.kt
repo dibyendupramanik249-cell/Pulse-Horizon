@@ -38,7 +38,7 @@ class LocalHotspotController(private val context: Context) {
 
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
 
-    fun hasRequiredPermission(): Boolean {
+    fun hasWifiPermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
@@ -51,6 +51,32 @@ class LocalHotspotController(private val context: Context) {
             ) == PackageManager.PERMISSION_GRANTED
         }
     }
+
+    fun hasLocalNetworkPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_LOCAL_NETWORK
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    fun requiredHotspotPermissions(): Array<String> = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN -> arrayOf(
+            Manifest.permission.NEARBY_WIFI_DEVICES,
+            Manifest.permission.ACCESS_LOCAL_NETWORK
+        )
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
+            Manifest.permission.NEARBY_WIFI_DEVICES
+        )
+        else -> arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION
+        )
+    }
+
+    fun hasRequiredPermission(): Boolean = hasWifiPermission() && hasLocalNetworkPermission()
 
     fun isLocationEnabledIfRequired(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return true
@@ -92,10 +118,20 @@ class LocalHotspotController(private val context: Context) {
             return
         }
 
-        if (!hasRequiredPermission()) {
+        if (!hasWifiPermission()) {
             onResult(
                 HotspotStartResult.Failed(
                     message = "Permission required to start a local-only hotspot.",
+                    requiresPermission = true
+                )
+            )
+            return
+        }
+
+        if (!hasLocalNetworkPermission()) {
+            onResult(
+                HotspotStartResult.Failed(
+                    message = "Local Network permission is required on Android 17+ to connect with Windows.",
                     requiresPermission = true
                 )
             )

@@ -151,10 +151,24 @@ fun PulseBeamApp(viewModel: MainViewModel) {
         }
     }
 
-    val hotspotPermissionLauncher = rememberLauncherForActivityResult(
+    val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
+        viewModel.refreshDiagnostics()
+        if (!granted) {
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(
+                    "Local Network permission is required on Android 17+ to connect with Windows."
+                )
+            }
+        }
+    }
+
+    val hotspotPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        viewModel.refreshDiagnostics()
+        if (viewModel.hasHotspotPermission()) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(
                     context,
@@ -166,8 +180,15 @@ fun PulseBeamApp(viewModel: MainViewModel) {
                 viewModel.startSession()
             }
         } else {
+            val msg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+                !viewModel.hasLocalNetworkPermission()
+            ) {
+                "Local Network permission is required on Android 17+ to connect with Windows."
+            } else {
+                "Permission is required to start the local-only hotspot."
+            }
             coroutineScope.launch {
-                snackbarHostState.showSnackbar("Permission is required to start the local-only hotspot.")
+                snackbarHostState.showSnackbar(msg)
             }
         }
     }
@@ -201,12 +222,7 @@ fun PulseBeamApp(viewModel: MainViewModel) {
                 viewModel.startSession()
             }
         } else {
-            val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Manifest.permission.NEARBY_WIFI_DEVICES
-            } else {
-                Manifest.permission.ACCESS_FINE_LOCATION
-            }
-            hotspotPermissionLauncher.launch(permission)
+            hotspotPermissionLauncher.launch(viewModel.requiredHotspotPermissions())
         }
     }
 
@@ -429,6 +445,11 @@ fun PulseBeamApp(viewModel: MainViewModel) {
                                 }
                             },
                             onRequestHotspotPermission = startHotspotFlow,
+                            onRequestLocalNetworkPermission = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+                                    localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                                }
+                            },
                             onOpenLocationSettings = openLocationSettings,
                             onOpenSystemHotspotSettings = openSystemHotspotSettings,
                             onStartHotspot = startHotspotFlow,
